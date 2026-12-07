@@ -1,20 +1,42 @@
 import { Link, useParams } from 'react-router-dom';
 import { getCategory } from '../data/collections';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { useCatalog } from '../hooks/useCatalog';
+import { mergeCategoryPhotos } from '../lib/catalog';
 
 export function ItemPage() {
   const { slug, itemIndex } = useParams();
   const category = getCategory(slug);
   const index = parseInt(itemIndex || '', 10);
-  const photo = category && Number.isFinite(index) ? category.photos[index] : undefined;
+  const { manifest, loading } = useCatalog();
+  const photos = category ? mergeCategoryPhotos(category, manifest) : [];
+  const photo = category && Number.isFinite(index) ? photos[index] : undefined;
 
   useScrollReveal();
 
-  if (!category || !photo) {
+  if (!category) {
     return (
       <section className="item-page wrap">
         <p className="cat-empty">Peça não encontrada.</p>
         <Link className="btn btn-ghost" to="/">Voltar para o início</Link>
+      </section>
+    );
+  }
+
+  if (!photo) {
+    // Pode ser uma peça enviada há pouco pelo painel de admin: o catálogo dinâmico
+    // ainda está carregando, então espera antes de dizer "não encontrada".
+    if (loading) {
+      return (
+        <section className="item-page wrap">
+          <p className="cat-empty">Carregando…</p>
+        </section>
+      );
+    }
+    return (
+      <section className="item-page wrap">
+        <p className="cat-empty">Peça não encontrada.</p>
+        <Link className="btn btn-ghost" to={`/colecoes/${category.slug}`}>Voltar para {category.title}</Link>
       </section>
     );
   }
@@ -24,7 +46,7 @@ export function ItemPage() {
   const waLink = `https://wa.me/5522998371359?text=${waMessage}`;
 
   const hasPrev = index > 0;
-  const hasNext = index < category.photos.length - 1;
+  const hasNext = index < photos.length - 1;
 
   return (
     <section className="item-page">
